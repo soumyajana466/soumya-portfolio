@@ -562,9 +562,9 @@ export default function AdminPage() {
                       return (
                         <div key={i} className="bar-container">
                           <div className="bar-label-top">
-                            <span style={{ color: "#38bdf8" }}>{data.visits}</span>
+                            <span style={{ color: "var(--accent)" }}>{data.visits}</span>
                             {" / "}
-                            <span style={{ color: "#10b981" }}>{data.unique}</span>
+                            <span style={{ color: "var(--success)" }}>{data.unique}</span>
                           </div>
                           <div className="bar-group">
                             <div

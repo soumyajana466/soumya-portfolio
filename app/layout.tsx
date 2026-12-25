@@ -1,6 +1,9 @@
 // app/layout.tsx
 import type { Metadata, Viewport } from "next";
+import { Manrope } from "next/font/google";
 import "./globals.css";
+
+const manrope = Manrope({ subsets: ["latin"], variable: "--font-manrope" });
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://soumyajana.in";
 
@@ -8,7 +11,7 @@ export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: "Soumya Jana | Software Engineer & Backend Developer",
   description:
-    "Portfolio of Soumya Jana, Software Engineer specializing in backend architecture, Node.js, Express, REST APIs, and SQL database design.",
+    "Soumya Jana is a Software Engineer specializing in backend engineering, manufacturing technology, and AI-driven solutions with Node.js, Python, FastAPI, and Ruby on Rails.",
   keywords: [
     "Soumya Jana",
     "Software Engineer",
@@ -20,6 +23,11 @@ export const metadata: Metadata = {
     "REST APIs",
     "Backend Engineer",
     "Database Schema Design",
+    "Python Developer",
+    "FastAPI",
+    "Ruby on Rails",
+    "Manufacturing Software",
+    "AI Automation",
   ],
   authors: [{ name: "Soumya Jana", url: siteUrl }],
   creator: "Soumya Jana",
@@ -33,7 +41,7 @@ export const metadata: Metadata = {
     url: siteUrl,
     title: "Soumya Jana | Software Engineer & Backend Developer",
     description:
-      "Explore the backend engineering projects, database designs, and scalable REST APIs built by Soumya Jana.",
+      "Scalable backend systems, REST APIs, and AI-powered automation for manufacturing, built by Soumya Jana.",
     siteName: "Soumya Jana Portfolio",
     images: [
       {
@@ -48,7 +56,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Soumya Jana | Software Engineer & Backend Developer",
     description:
-      "Explore the backend engineering projects, database designs, and scalable REST APIs built by Soumya Jana.",
+      "Scalable backend systems, REST APIs, and AI-powered automation for manufacturing, built by Soumya Jana.",
     creator: "@soumyajana466",
     images: ["/og-image.png"],
   },
@@ -71,14 +79,25 @@ export const viewport: Viewport = {
   maximumScale: 5,
 };
 
+// Runs before first paint so the saved or system theme never flashes
+const themeScript = `(function () {
+  var saved = null;
+  try { saved = localStorage.getItem("theme"); } catch (e) {}
+  var light = saved ? saved === "light" : matchMedia("(prefers-color-scheme: light)").matches;
+  document.body.classList.toggle("light", light);
+})();`;
+
 export default function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en">
-      <body>{children}</body>
+    <html lang="en" className={manrope.variable}>
+      <body suppressHydrationWarning>
+        <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        {children}
+      </body>
     </html>
   );
 }

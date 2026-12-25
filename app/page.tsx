@@ -1,41 +1,102 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import { getApiUrl } from "@/app/lib/api";
 
 const API_URL = getApiUrl();
 
-const PROJECTS = [
+type Project = {
+  id: number;
+  title: string;
+  category: string;
+  desc: string;
+  tags: string[];
+  flow: [name: string, detail: string][];
+  links: [label: string, url: string][];
+  featured?: boolean;
+};
+
+const PROJECTS: Project[] = [
   {
     id: 1,
-    title: "Expenses Tracker",
-    category: "Full-stack",
-    desc: "A full-stack personal finance application built with Ruby on Rails adhering to MVC architecture. Implemented secure user authentication with Devise and session management, alongside complete CRUD operations for tracking expenses, categorizing transactions, and setting monthly budgets. Designed a normalized PostgreSQL relational schema with indexed queries to calculate spending breakdowns and balance summaries in real time.",
-    tags: ["Ruby on Rails", "Ruby", "PostgreSQL", "SQL", "MVC"],
-    sourceLink: "https://github.com/soumyajana466/expenses_tracker.git",
+    title: "Time-Travel Debugging Clinic",
+    category: "AI workflows",
+    desc: "A visual debugger for AI workflows, shown on a demo loan-screening graph. Every step is saved as a PostgreSQL checkpoint, so you can inspect past state, edit it, and replay from that point. Includes three bug postmortems with regression tests.",
+    tags: ["AI", "Python", "FastAPI", "LangGraph", "PostgreSQL", "Gemini", "Docker"],
+    flow: [["FastAPI", "Screening + replay API"], ["LangGraph", "Parallel checks + routing"], ["PostgreSQL", "Checkpoint history"]],
+    links: [
+      ["Live demo", "https://time-travel-debugging-clinic-production.up.railway.app/"],
+      ["Source code", "https://github.com/soumyajana466/time-travel-debugging-clinic"],
+    ],
+    featured: true,
   },
   {
     id: 2,
-    title: "Real Time Chat Application",
-    category: "Full-stack",
-    desc: "A full-stack real-time messaging platform built with Node.js, Express, and React. Implemented bidirectional, low-latency event-driven communication using Socket.io for instant messaging, live typing indicators, and user online/offline status tracking. Persisted chat history, channels, and user relations in PostgreSQL, and integrated Firebase Storage for seamless media and file sharing.",
-    tags: ["React", "Node.js", "Socket.io", "PostgreSQL", "Firebase", "SQL"],
-    sourceLink: "https://github.com/soumyajana466/real_time_chat_application",
+    title: "AI Invoice Extractor",
+    category: "AI document processing",
+    desc: "Turns PDF and image invoices into structured data, including Indian GST details. Output is validated against a strict JSON Schema, and fields missing from the invoice are designed to return null instead of a guess. The backend has 66 automated tests.",
+    tags: ["AI", "Python", "FastAPI", "Gemini", "React", "JSON Schema", "Docker"],
+    flow: [["React", "Upload + review"], ["FastAPI", "Schema validation"], ["Gemini", "Document extraction"]],
+    links: [
+      ["Backend code", "https://github.com/soumyajana466/ai-invoice-extractor-backend"],
+      ["Frontend code", "https://github.com/soumyajana466/ai-invoice-extractor-frontend"],
+    ],
+    featured: true,
   },
   {
     id: 3,
+    title: "Expenses Tracker",
+    category: "Full-stack",
+    desc: "A group finance app for tracking contributions, expenses, and payments. Expense requests go through an approve or reject workflow, with member roles and an indexed PostgreSQL schema behind it.",
+    tags: ["Ruby on Rails", "Ruby", "PostgreSQL", "SQL", "MVC"],
+    flow: [["Browser", "Haml views"], ["Rails", "MVC + approvals"], ["PostgreSQL", "Indexed schema"]],
+    links: [["Source code", "https://github.com/soumyajana466/expenses_tracker.git"]],
+  },
+  {
+    id: 4,
+    title: "Real Time Chat Application",
+    category: "Full-stack",
+    desc: "A messaging platform with live typing indicators and online status over Socket.io. Chat history, channels, and user relations are stored in PostgreSQL, with Firebase Storage for file sharing.",
+    tags: ["React", "Node.js", "Socket.io", "PostgreSQL", "Firebase", "SQL"],
+    flow: [["React", "Chat client"], ["Socket.io", "Live events"], ["PostgreSQL", "Chat history"]],
+    links: [["Source code", "https://github.com/soumyajana466/real_time_chat_application"]],
+  },
+  {
+    id: 5,
     title: "Job Finder Application",
     category: "Full-stack",
-    desc: "A full-stack career platform built with Node.js, Express, and MongoDB paired with a React frontend. Engineered RESTful backend APIs featuring parameterized search and filtering by role, salary, and location, combined with pagination and indexing. Implemented a secure end-to-end applicant flow with JWT authentication for resume submissions, candidate status tracking, and recruiter job posting management.",
-    tags: ["React", "Node.js", "MongoDB", "Express", "REST API", "JWT"],
-    sourceLink: "https://github.com/soumyajana466/final-year-project-job-finder-using-react.git",
+    desc: "A job board with filters for location, salary, and work experience. Signed-in users can post, edit, and delete their own listings through an Express REST API backed by MongoDB.",
+    tags: ["React", "Node.js", "MongoDB", "Express", "REST API", "Firebase"],
+    flow: [["React", "Job search"], ["Express", "REST API"], ["MongoDB", "Job listings"]],
+    links: [["Source code", "https://github.com/soumyajana466/final-year-project-job-finder-using-react.git"]],
   },
 ];
+
+// Shown as a JSON response in the hero card
+const API_PROFILE = [
+  ["role", '"Software Engineer"'],
+  ["company", '"GEOGO TechSolutions"'],
+  ["stack", '["Node.js", "Python", "Rails"]'],
+  ["database", '"PostgreSQL"'],
+  ["focus", '["Manufacturing", "AI"]'],
+  ["openToWork", "true"],
+];
+
+// The theme lives on <body>, set before first paint by the script in layout.tsx
+type Theme = "dark" | "light";
+const subscribeTheme = (onChange: () => void) => {
+  window.addEventListener("themechange", onChange);
+  return () => window.removeEventListener("themechange", onChange);
+};
+const getTheme = (): Theme =>
+  document.body.classList.contains("light") ? "light" : "dark";
+const getServerTheme = (): Theme => "dark";
 
 export default function HomePage() {
   const [navOpen, setNavOpen] = useState(false);
   const [status, setStatus] = useState("");
   const [scrolled, setScrolled] = useState(false);
+  const [showScrollHint, setShowScrollHint] = useState(true);
   const [activeSection, setActiveSection] = useState("about");
   const [formData, setFormData] = useState({
     name: "",
@@ -44,7 +105,7 @@ export default function HomePage() {
   });
 
   // Visitor UI States
-  const [theme, setTheme] = useState<"dark" | "light">("dark");
+  const theme = useSyncExternalStore(subscribeTheme, getTheme, getServerTheme);
   const [projectSearch, setProjectSearch] = useState("");
   const [projectFilter, setProjectFilter] = useState("All");
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
@@ -68,9 +129,9 @@ export default function HomePage() {
   const jokeTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
   // Typewriter effect states
-  const words = ["Software Engineer", "Backend & Node.js Developer", "Database Schema Designer", "API Architect"];
+  const words = ["Software Engineer", "Backend Developer", "Manufacturing Tech Builder", "AI Automation Developer"];
   const [wordIndex, setWordIndex] = useState(0);
-  const [currentText, setCurrentText] = useState("");
+  const [currentText, setCurrentText] = useState(words[0]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [typingSpeed, setTypingSpeed] = useState(150);
 
@@ -109,6 +170,27 @@ export default function HomePage() {
     return () => window.removeEventListener("scroll", handleScroll);
   }, []);
 
+  // Scroll hint: hide on scroll, show again once scrolling has stopped
+  useEffect(() => {
+    let idleTimer: NodeJS.Timeout;
+    const handleScroll = () => {
+      setShowScrollHint(false);
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        const contact = document.getElementById("contact");
+        const reachedContact =
+          !!contact && contact.getBoundingClientRect().top < window.innerHeight * 0.8;
+        setShowScrollHint(!reachedContact);
+      }, 600);
+    };
+
+    window.addEventListener("scroll", handleScroll, { passive: true });
+    return () => {
+      clearTimeout(idleTimer);
+      window.removeEventListener("scroll", handleScroll);
+    };
+  }, []);
+
   // Track visit analytics on page mount
   useEffect(() => {
     const logVisit = async () => {
@@ -125,50 +207,10 @@ export default function HomePage() {
           }),
         });
       } catch (err) {
-        console.error("Failed to record visit:", err);
+        console.warn("Visit not recorded:", err);
       }
     };
     logVisit();
-  }, []);
-
-  // Theme Sync on mount & state change
-  useEffect(() => {
-    const savedTheme = localStorage.getItem("theme") as "dark" | "light" | null;
-    if (savedTheme) {
-      setTheme(savedTheme);
-    } else {
-      const systemPrefersLight = window.matchMedia("(prefers-color-scheme: light)").matches;
-      setTheme(systemPrefersLight ? "light" : "dark");
-    }
-  }, []);
-
-  useEffect(() => {
-    if (theme === "light") {
-      document.body.classList.add("light");
-    } else {
-      document.body.classList.remove("light");
-    }
-  }, [theme]);
-
-  // Scroll Reveal intersection observer
-  useEffect(() => {
-    const observer = new IntersectionObserver(
-      (entries) => {
-        entries.forEach((entry) => {
-          if (entry.isIntersecting) {
-            entry.target.classList.add("visible");
-          }
-        });
-      },
-      { threshold: 0.08 }
-    );
-
-    const elements = document.querySelectorAll(".reveal");
-    elements.forEach((el) => observer.observe(el));
-
-    return () => {
-      elements.forEach((el) => observer.unobserve(el));
-    };
   }, []);
 
   // Fetch avatar url on page mount
@@ -182,7 +224,7 @@ export default function HomePage() {
           setAvatarUrl(data.url);
         }
       } catch (err) {
-        console.error("Failed to load avatar:", err);
+        console.warn("Avatar not loaded:", err);
       }
     };
     fetchAvatar();
@@ -190,6 +232,8 @@ export default function HomePage() {
 
   // Typewriter loop
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+
     let timer: NodeJS.Timeout;
     const handleType = () => {
       const fullWord = words[wordIndex];
@@ -238,11 +282,10 @@ export default function HomePage() {
   }, []);
 
   const toggleTheme = () => {
-    setTheme((prev) => {
-      const next = prev === "dark" ? "light" : "dark";
-      localStorage.setItem("theme", next);
-      return next;
-    });
+    const next: Theme = theme === "dark" ? "light" : "dark";
+    document.body.classList.toggle("light", next === "light");
+    localStorage.setItem("theme", next);
+    window.dispatchEvent(new Event("themechange"));
   };
 
   // Filtered projects calculation
@@ -255,6 +298,7 @@ export default function HomePage() {
     const matchesFilter =
       projectFilter === "All" ||
       p.tags.some((t) => {
+        if (projectFilter === "AI") return t === "AI";
         if (projectFilter === "Ruby on Rails") return t.toLowerCase().includes("rails");
         return t.toLowerCase().includes(projectFilter.toLowerCase());
       });
@@ -295,6 +339,15 @@ export default function HomePage() {
     }, 10);
   };
 
+  const scrollToNextSection = () => {
+    const next = Array.from(
+      document.querySelectorAll<HTMLElement>("main section[id]")
+    ).find((section) => section.offsetTop - 96 > window.scrollY + 10);
+    if (next) {
+      window.scrollTo({ top: next.offsetTop - 96, behavior: "smooth" });
+    }
+  };
+
   const handleNavLinkClick = (
     e: React.MouseEvent<HTMLAnchorElement, MouseEvent>,
     id: string
@@ -302,10 +355,8 @@ export default function HomePage() {
     e.preventDefault();
     const el = document.getElementById(id);
     if (el) {
-      const yOffset = -70; // offset for sticky navbar
-      const scrollY = window.scrollY !== undefined ? window.scrollY : (window.pageYOffset || 0);
-      const y = el.getBoundingClientRect().top + scrollY + yOffset;
-      window.scrollTo({ top: y, behavior: "smooth" });
+      // offsetTop ignores the reveal animation's transform; 96px clears the navbar
+      window.scrollTo({ top: el.offsetTop - 96, behavior: "smooth" });
     }
     setNavOpen(false);
   };
@@ -474,14 +525,12 @@ export default function HomePage() {
                 Contact
               </a>
               <a
-                href={`${API_URL}/api/admin/cv/download`}
+                href="https://www.linkedin.com/in/soumya-jana-740096290"
                 target="_blank"
                 rel="noopener noreferrer"
                 className="nav-link"
-                download
-                onClick={(e) => createConfettiBurst(e)}
               >
-                Download CV
+                LinkedIn
               </a>
 
               {/* Theme Toggle Switcher */}
@@ -513,13 +562,12 @@ export default function HomePage() {
               </button>
 
               <a
-                href="https://www.linkedin.com/in/soumya-jana-740096290"
-                target="_blank"
-                rel="noopener noreferrer"
+                href="/Soumya_Jana_CV.pdf"
                 className="nav-link-primary"
+                download
+                onClick={(e) => createConfettiBurst(e)}
               >
-                LinkedIn
-                <span>↗</span>
+                Download CV
               </a>
             </div>
           </nav>
@@ -533,6 +581,18 @@ export default function HomePage() {
         <div className="orb orb-3"></div>
       </div>
 
+      {/* Hides while scrolling, returns when the visitor stops */}
+      <button
+        type="button"
+        className={`scroll-indicator ${showScrollHint ? "" : "scroll-indicator-hidden"}`}
+        aria-label="Scroll to next section"
+        onClick={scrollToNextSection}
+      >
+        <span className="scroll-indicator-mouse">
+          <span className="scroll-indicator-wheel"></span>
+        </span>
+      </button>
+
       {/* PAGE CONTENT */}
       <div className="page">
         {/* HERO */}
@@ -543,24 +603,18 @@ export default function HomePage() {
                 <span className="pill-dot"></span>
                 <span>Open to interesting backend work</span>
               </div>
-              <p className="hero-title" style={{ minHeight: "2.4em" }}>
-                <span className="hero-highlight" style={{ display: "inline-block" }}>
+              <h1 className="hero-title">Soumya Jana</h1>
+              <p className="hero-role">
+                <span className="sr-only">Software Engineer, Backend</span>
+                <span aria-hidden="true">
                   {currentText}
+                  <span className="typewriter-cursor">|</span>
                 </span>
-                <span className="typewriter-cursor" aria-hidden="true">|</span>
               </p>
               <p className="hero-subtitle">
-                Backend Engineer specializing in building scalable Node.js services,
-                robust database architectures, and clean, high-performance REST APIs
-                that power modern web applications.
+                I build scalable backend systems, REST APIs, and AI-powered
+                automation for manufacturing and other real-world industries.
               </p>
-
-              <div className="hero-tags">
-                <span className="chip">Node.js · Express</span>
-                <span className="chip">REST APIs &amp; Auth</span>
-                <span className="chip">SQL &amp; Relational DBs</span>
-                <span className="chip">JavaScript / TypeScript</span>
-              </div>
 
               <div className="hero-ctas">
                 <a
@@ -568,93 +622,81 @@ export default function HomePage() {
                   className="btn btn-primary"
                   onClick={(e) => handleNavLinkClick(e, "projects")}
                 >
-                  <span className="btn-icon">⚙️</span>
-                  <span>View selected work</span>
+                  View my projects
                 </a>
                 <a
                   href="#contact"
                   className="btn btn-ghost"
                   onClick={(e) => handleNavLinkClick(e, "contact")}
                 >
-                  <span className="btn-icon">✉️</span>
-                  <span>Let’s work together</span>
+                  Get in touch
                 </a>
               </div>
 
-              <div className="hero-meta">
-                <div className="meta-item">
-                  <span className="meta-dot"></span>
-                  <span>Backend · Node.js · SQL</span>
-                </div>
-                <div className="meta-item">
-                  <span>
-                    Currently working as Software Engineer at GEOGO
-                    Technologies
-                  </span>
-                </div>
-              </div>
+              <p className="hero-meta">
+                Currently Software Engineer at <strong>GEOGO TechSolutions</strong>
+              </p>
             </div>
 
-            <div className="hero-right">
-              <div className="floating-orb" aria-hidden="true"></div>
-              <article className="card-profile">
-                <header className="card-profile-header">
-                  <span>Profile snapshot</span>
-                  <div className="card-badge">Available for backend roles</div>
-                </header>
-                <div className="profile-main" style={{ position: "relative" }}>
-                  <div
-                    className={`profile-photo ${avatarSpin ? "spin-roll" : ""}`}
-                    style={{ overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}
-                    onClick={triggerAvatarEasterEgg}
-                    title="Click for a programmer joke!"
-                  >
-                    {avatarUrl ? (
-                      <img src={avatarUrl} alt="Soumya Jana" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
-                    ) : (
-                      "SJ"
-                    )}
+            <article className="card-profile">
+              <header className="api-bar">
+                <span className="api-method">GET</span>
+                <span className="api-path">/api/soumya-jana</span>
+                <span className="api-status">200 OK</span>
+              </header>
+              <div className="profile-main">
+                <button
+                  type="button"
+                  className={`profile-photo ${avatarSpin ? "spin-roll" : ""}`}
+                  onClick={triggerAvatarEasterEgg}
+                  title="Click for a programmer joke!"
+                  aria-label="Show a programmer joke"
+                >
+                  {avatarUrl ? <img src={avatarUrl} alt="" /> : "SJ"}
+                </button>
+                {activeJoke && (
+                  <div className="joke-bubble" role="status">
+                    <div className="joke-arrow"></div>
+                    {activeJoke}
                   </div>
-                  {activeJoke && (
-                    <div className="joke-bubble">
-                      <div className="joke-arrow"></div>
-                      {activeJoke}
-                    </div>
-                  )}
-                  <div className="profile-text">
-                    <h1>Soumya Jana</h1>
-                    <p>Software Engineer · Backend</p>
-                    <small>Node.js · Express · SQL · JavaScript</small>
-                  </div>
+                )}
+                <div className="profile-text">
+                  <p className="profile-name">Soumya Jana</p>
+                  <p>Software Engineer · Backend</p>
                 </div>
-                <div className="profile-tags">
-                  <span className="profile-tag">API Design</span>
-                  <span className="profile-tag">Database Schema</span>
-                  <span className="profile-tag">Clean Code</span>
-                  <span className="profile-tag">Production Debugging</span>
-                </div>
-                <footer className="profile-footer">
-                  <div>
-                    <span className="status-dot"></span>
-                    <span>Actively learning &amp; improving</span>
-                  </div>
-                  <a
-                    href="https://www.linkedin.com/in/soumya-jana-740096290"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                  >
-                    View LinkedIn ↗
-                  </a>
-                </footer>
-              </article>
-            </div>
-
-            {/* Scroll Indicator Mouse Animation */}
-            <div className={`scroll-indicator ${scrolled ? "scrolled" : ""}`} aria-hidden="true">
-              <div className="scroll-indicator-mouse">
-                <span className="scroll-indicator-wheel"></span>
               </div>
-            </div>
+              <pre className="api-body">
+                <code>
+                  {"{\n"}
+                  {API_PROFILE.map(([key, value], i) => (
+                    <React.Fragment key={key}>
+                      {"  "}
+                      <span className="json-key">{`"${key}"`}</span>
+                      {": "}
+                      <span className="json-value">{value}</span>
+                      {i < API_PROFILE.length - 1 ? ",\n" : "\n"}
+                    </React.Fragment>
+                  ))}
+                  {"}"}
+                </code>
+              </pre>
+              <footer className="profile-footer">
+                <a
+                  href="https://github.com/soumyajana466"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  GitHub ↗
+                </a>
+                <a
+                  href="https://www.linkedin.com/in/soumya-jana-740096290"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  LinkedIn ↗
+                </a>
+              </footer>
+            </article>
           </section>
 
           {/* ABOUT */}
@@ -667,42 +709,44 @@ export default function HomePage() {
               <div className="about-grid">
                 <div>
                   <p className="about-text">
-                    I am a Backend Engineer who loves building fast, structured,
-                    and highly reliable server-side systems. I specialize in the Node.js
-                    ecosystem, creating performant database models, and implementing secure
-                    business logic that handles modern application demands.
+                    I’m a Software Engineer specializing in backend engineering,
+                    manufacturing technology, and AI-driven solutions. I build
+                    scalable backend systems, REST APIs, database architectures,
+                    and automation using Node.js, Express.js, Python, FastAPI,
+                    and Ruby on Rails.
                     <br />
                     <br />
-                    Currently working as a Software Engineer, I spend my time
-                    collaborating with front-end teams, designing clean RESTful APIs, and
-                    tuning SQL query performance. I believe in clean code, robust error
-                    handling, and proactive logging to make sure bugs are solved before they reach production.
+                    My experience includes manufacturing-focused software:
+                    preventive maintenance scheduling, machine management,
+                    digital workflows, industrial reporting, and AI-powered
+                    automation.
                   </p>
                   <p className="about-highlight">
-                    When I'm not writing code, I'm usually exploring TypeScript patterns, learning
-                    system design principles, reading up on cloud architecture, or contributing to code reviews and pair-debugging sessions.
+                    I’m passionate about solving real-world engineering problems,
+                    building reliable software, and exploring how AI can
+                    transform industrial applications.
                   </p>
                 </div>
                 <aside className="about-meta">
                   <div className="about-meta-row">
                     <span className="about-meta-label">Focus</span>
-                    <span>Backend-first full-stack development</span>
+                    <span>Backend engineering</span>
+                  </div>
+                  <div className="about-meta-row">
+                    <span className="about-meta-label">Industry</span>
+                    <span>Manufacturing technology</span>
                   </div>
                   <div className="about-meta-row">
                     <span className="about-meta-label">Backend</span>
-                    <span>Node.js · Express · SQL</span>
+                    <span>Node.js · Express · FastAPI · Rails</span>
                   </div>
                   <div className="about-meta-row">
-                    <span className="about-meta-label">Frontend</span>
-                    <span>React · HTML · CSS</span>
+                    <span className="about-meta-label">Languages</span>
+                    <span>JavaScript · Python · Ruby · SQL</span>
                   </div>
                   <div className="about-meta-row">
-                    <span className="about-meta-label">Collaboration</span>
-                    <span>PR reviews · Pair debugging</span>
-                  </div>
-                  <div className="about-meta-row">
-                    <span className="about-meta-label">Goal</span>
-                    <span>Grow into a versatile full-stack engineer</span>
+                    <span className="about-meta-label">Learning</span>
+                    <span>NestJS · Agentic AI · Forward Deployed Engineering</span>
                   </div>
                 </aside>
               </div>
@@ -724,7 +768,8 @@ export default function HomePage() {
                   <div className="skills-tags">
                     <span className="skills-tag">Node.js</span>
                     <span className="skills-tag">Express</span>
-                    <span className="skills-tag">Ruby on Rails (learning)</span>
+                    <span className="skills-tag">FastAPI</span>
+                    <span className="skills-tag">Ruby on Rails</span>
                     <span className="skills-tag">REST APIs</span>
                     <span className="skills-tag">Authentication</span>
                   </div>
@@ -732,6 +777,7 @@ export default function HomePage() {
                 <div className="skills-card skill-database">
                   <div className="skills-card-title">Databases</div>
                   <div className="skills-tags">
+                    <span className="skills-tag">PostgreSQL</span>
                     <span className="skills-tag">SQL</span>
                     <span className="skills-tag">Relational schema design</span>
                     <span className="skills-tag">Queries &amp; Joins</span>
@@ -747,6 +793,7 @@ export default function HomePage() {
                     <span className="skills-tag">TypeScript (learning)</span>
                     <span className="skills-tag">Git &amp; GitHub</span>
                     <span className="skills-tag">Python</span>
+                    <span className="skills-tag">Ruby</span>
                   </div>
                 </div>
                 <div className="skills-card skill-frontend">
@@ -758,15 +805,27 @@ export default function HomePage() {
                     <span className="skills-tag">Haml</span>
                   </div>
                 </div>
-                <div className="skills-card">
-                  <div className="skills-card-title">Ways of working</div>
+                <div className="skills-card skill-industry">
+                  <div className="skills-card-title">Manufacturing &amp; AI</div>
                   <div className="skills-tags">
-                    <span className="skills-tag">Code reviews</span>
-                    <span className="skills-tag">Debugging &amp; logs</span>
-                    <span className="skills-tag">Problem solving</span>
-                    <span className="skills-tag">
-                      Clean &amp; readable code
-                    </span>
+                    <span className="skills-tag">Preventive maintenance</span>
+                    <span className="skills-tag">Machine management</span>
+                    <span className="skills-tag">Digital workflows</span>
+                    <span className="skills-tag">Industrial reporting</span>
+                    <span className="skills-tag">AI automation</span>
+                    <span className="skills-tag">LangGraph</span>
+                  </div>
+                </div>
+                <div className="skills-card">
+                  <div className="skills-card-title">Learning &amp; exploring</div>
+                  <div className="skills-tags">
+                    <span className="skills-tag">NestJS</span>
+                    <span className="skills-tag">Agentic AI</span>
+                    <span className="skills-tag">Forward Deployed Engineering</span>
+                    <span className="skills-tag">SDK development</span>
+                    <span className="skills-tag">Real-time audio</span>
+                    <span className="skills-tag">Opus decoding</span>
+                    <span className="skills-tag">Voice Activity Detection</span>
                   </div>
                 </div>
               </div>
@@ -782,39 +841,44 @@ export default function HomePage() {
               </p>
             </div>
             <div className="section-body">
-              <div className="timeline" id="experience-timeline-track">
-                <div className="timeline-axis">
-                  <div className="timeline-axis-filled" style={{ height: `${scrollProgress}%` }}></div>
-                </div>
-                
+              <div className="timeline">
                 <article className="timeline-item">
-                  <div className="timeline-dot-wrapper">
-                    <div className="timeline-dot"></div>
+                  <div className="timeline-axis" id="experience-timeline-track" aria-hidden="true">
+                    <div className="timeline-axis-filled" style={{ height: `${scrollProgress}%` }}></div>
                   </div>
+                  <div className="timeline-dot timeline-dot-current" aria-hidden="true"></div>
                   <div className="timeline-main">
                     <h3>Software Engineer · Backend</h3>
-                    <h4>GEOGO Technologies</h4>
-                    <p>
-                      Working on backend services using Node.js, Express, and
-                      SQL databases – building and maintaining APIs for
-                      real-world applications.
-                    </p>
+                    <h4>GEOGO TechSolutions</h4>
+                    <p>Building backend modules and REST APIs for manufacturing and enterprise applications with Node.js and PostgreSQL.</p>
                     <ul>
-                      <li>
-                        Implement and maintain RESTful APIs and backend logic.
-                      </li>
-                      <li>
-                        Design and query relational database tables using SQL.
-                      </li>
-                      <li>Debug production issues and improve reliability.</li>
-                      <li>
-                        Collaborate with teammates through Git, PRs, and
-                        reviews.
-                      </li>
+                      <li>Develop manufacturing software for preventive maintenance scheduling, machine management, and digital workflows.</li>
+                      <li>Build AI-powered automation for manufacturing workflows.</li>
+                      <li>Optimize SQL queries and database indexes to improve API performance.</li>
+                      <li>Implement authentication, role-based access control (RBAC), reusable middleware, and request validation.</li>
+                      <li>Contribute to notification emails, data exports, and external API integrations.</li>
+                      <li>Build industrial reporting features, including Excel exports and PDF reports.</li>
+                      <li>Debug backend issues and improve API consistency with the team.</li>
+                    </ul>
+                  </div>
+                  <div className="timeline-date timeline-date-current">
+                    <span>Jun 2025 – Present</span>
+                  </div>
+                </article>
+
+                <article className="timeline-item">
+                  <div className="timeline-dot" aria-hidden="true"></div>
+                  <div className="timeline-main">
+                    <h3>Backend Intern</h3>
+                    <h4>GEOGO TechSolutions</h4>
+                    <p>Supported backend API development and PostgreSQL integration.</p>
+                    <ul>
+                      <li>Improved validation and error handling, and helped troubleshoot backend defects.</li>
+                      <li>Contributed to API standardization and backend stability improvements.</li>
                     </ul>
                   </div>
                   <div className="timeline-date">
-                    <span>Present</span>
+                    <span>Jan 2025 – May 2025</span>
                   </div>
                 </article>
               </div>
@@ -833,10 +897,11 @@ export default function HomePage() {
               {/* Project Search and Filters */}
               <div className="projects-controls">
                 <div className="project-filters">
-                  {["All", "React", "Node.js", "Ruby on Rails", "SQL"].map((filter) => (
+                  {["All", "AI", "Python", "React", "Node.js", "Ruby on Rails", "SQL"].map((filter) => (
                     <button
                       key={filter}
                       onClick={() => setProjectFilter(filter)}
+                      aria-pressed={projectFilter === filter}
                       className={`filter-btn ${
                         projectFilter === filter ? "filter-btn-active" : ""
                       }`}
@@ -846,10 +911,10 @@ export default function HomePage() {
                   ))}
                 </div>
                 <div className="project-search-box">
-                  <span className="project-search-icon">🔍</span>
-                  <input
+                    <input
                     type="text"
-                    placeholder="Search projects..."
+                    placeholder="Search projects"
+                    aria-label="Search projects"
                     value={projectSearch}
                     onChange={(e) => setProjectSearch(e.target.value)}
                   />
@@ -863,7 +928,22 @@ export default function HomePage() {
               ) : (
                 <div className="projects-grid">
                   {filteredProjects.map((project) => (
-                    <article key={project.id} className="project-card" onMouseMove={handleMouseMove}>
+                    <article key={project.id} className={`project-card ${project.featured ? "project-card-featured" : ""}`} onMouseMove={handleMouseMove}>
+                      <div
+                        className="project-flow"
+                        role="img"
+                        aria-label={`Architecture: ${project.flow.map(([name]) => name).join(" to ")}`}
+                      >
+                        {project.flow.map(([name, detail], i) => (
+                          <React.Fragment key={name}>
+                            {i > 0 && <span className="flow-link"></span>}
+                            <span className="flow-node">
+                              <strong>{name}</strong>
+                              <small>{detail}</small>
+                            </span>
+                          </React.Fragment>
+                        ))}
+                      </div>
                       <span className="project-pill">{project.category}</span>
                       <h3 className="project-title">{project.title}</h3>
                       <p className="project-desc">{project.desc}</p>
@@ -877,22 +957,42 @@ export default function HomePage() {
                         </div>
                       </div>
                       <div className="project-links">
-                        {project.sourceLink && (
+                        {project.links.map(([label, url]) => (
                           <a
-                            href={project.sourceLink}
+                            key={url}
+                            href={url}
                             className="project-link"
                             target="_blank"
                             rel="noopener noreferrer"
+                            aria-label={`${label}: ${project.title}`}
                           >
-                            <span>Source code</span> <span>↗</span>
+                            {label} <span aria-hidden="true">↗</span>
                           </a>
-                        )}
+                        ))}
                       </div>
                     </article>
                   ))}
                 </div>
               )}
             </div>
+          </section>
+
+          {/* EDUCATION */}
+          <section id="education" className="reveal">
+            <div className="section-header">
+              <h2 className="section-title">Education</h2>
+              <p className="section-kicker">My academic background</p>
+            </div>
+            <article className="timeline-item">
+              <div className="timeline-main">
+                <h3>Bachelor of Computer Applications (BCA)</h3>
+                <h4>University of Burdwan</h4>
+                <p>Percentage: 68.8%</p>
+              </div>
+              <div className="timeline-date">
+                <span>2021 – 2024</span>
+              </div>
+            </article>
           </section>
 
           {/* CONTACT */}
@@ -914,7 +1014,6 @@ export default function HomePage() {
                     <div className="contact-item">
                       <div>
                         <div className="contact-label">Email</div>
-                        {/* TODO: replace with your real email */}
                         <a href="mailto:soumyajana466@gmail.com">
                           soumyajana466@gmail.com
                         </a>
@@ -935,13 +1034,12 @@ export default function HomePage() {
                     <div className="contact-item">
                       <div>
                         <div className="contact-label">GitHub</div>
-                        {/* TODO: replace with your real GitHub */}
                         <a
                           href="https://github.com/soumyajana466"
                           target="_blank"
                           rel="noopener noreferrer"
                         >
-                          https://github.com/soumyajana466
+                          github.com/soumyajana466
                         </a>
                       </div>
                     </div>
@@ -985,15 +1083,14 @@ export default function HomePage() {
                     />
                   </div>
                   <p className="contact-note">
-                    Your message will be sent securely and I'll respond as soon
+                    Your message will be sent securely and I’ll respond as soon
                     as possible.
                   </p>
                   <div className="submit-row">
                     <button type="submit" className="btn btn-primary">
-                      <span className="btn-icon">📨</span>
-                      <span>Send message</span>
+                      Send message
                     </button>
-                    <span className="submit-status">{status}</span>
+                    <span className="submit-status" role="status">{status}</span>
                   </div>
                 </form>
               </div>
@@ -1004,7 +1101,6 @@ export default function HomePage() {
         {/* FOOTER */}
         <footer>
           <span>© {currentYear} Soumya Jana. All rights reserved.</span>
-          <span>Built with Next.js · React · CSS.</span>
         </footer>
       </div>
     </div>
